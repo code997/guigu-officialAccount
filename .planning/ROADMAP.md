@@ -96,6 +96,14 @@
 
 **Mode:** mvp
 
+**Plans:** 4 plans
+
+Plans:
+- [ ] 03-01-PLAN.md — 用户认证系统（登录功能）
+- [ ] 03-02-PLAN.md — 文章列表展示（待审核视图）
+- [ ] 03-03-PLAN.md — 文章预览功能
+- [ ] 03-04-PLAN.md — 文章操作和历史记录
+
 **Success Criteria:**
 1. ✓ 界面能展示所有待审核文章列表（标题、摘要、状态）
 2. ✓ 点击文章能预览完整的格式化内容（与公众号效果一致）
@@ -114,12 +122,14 @@
 
 **Deliverables:**
 - FastAPI 后端 API
-- 前端界面（HTML + CSS + JavaScript）
+- Vite + React + Material-UI 前端界面
 - 文章预览组件
 - 状态管理接口
+- JWT 认证系统
 
 **Why This Third:**
 审核界面让运营者能介入流程，确保发布内容的质量和合规性。这是"人在环路"的关键环节。
+
 
 ---
 
