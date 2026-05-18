@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import auth
+from app.routers import auth, articles
 
 app = FastAPI(
     title="文章审核系统 API",
@@ -23,6 +23,7 @@ app.add_middleware(
 
 # Register routers
 app.include_router(auth.router, prefix="/api/auth", tags=["authentication"])
+app.include_router(articles.router, prefix="/api/articles", tags=["articles"])
 
 
 @app.get("/api/health")
