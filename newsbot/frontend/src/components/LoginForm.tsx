@@ -27,7 +27,7 @@ export default function LoginForm() {
 
     try {
       await login(password)
-      navigate('/')
+      navigate('/home')
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录失败')
     } finally {

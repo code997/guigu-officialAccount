@@ -34,15 +34,19 @@ function AppRoutes() {
     <Routes>
       <Route
         path="/login"
-        element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />}
+        element={isAuthenticated ? <Navigate to="/home" replace /> : <LoginPage />}
       />
       <Route
-        path="/"
+        path="/home"
         element={
           <ProtectedRoute>
             <HomePage />
           </ProtectedRoute>
         }
+      />
+      <Route
+        path="/"
+        element={<Navigate to="/home" replace />}
       />
     </Routes>
   )

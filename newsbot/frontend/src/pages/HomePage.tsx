@@ -1,20 +1,65 @@
-import { Box, Typography, Button } from '@mui/material'
-import { useAuth } from '../contexts/AuthContext'
+import React from 'react';
+import { Container, CircularProgress, Box, Typography } from '@mui/material';
+import { useQuery } from '@tanstack/react-query';
+import NavigationBar from '../components/NavigationBar';
+import ArticleList from '../components/ArticleList';
+import { getArticles } from '../api/articles';
 
-export default function HomePage() {
-  const { logout } = useAuth()
+const HomePage: React.FC = () => {
+  const {
+    data: articles,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ['articles', 'processed'],
+    queryFn: () => getArticles('processed'),
+  });
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Typography variant="h4" gutterBottom>
-        欢迎来到文章审核系统
-      </Typography>
-      <Typography variant="body1" paragraph>
-        您已成功登录。
-      </Typography>
-      <Button variant="outlined" onClick={logout}>
-        退出登录
-      </Button>
-    </Box>
-  )
-}
+    <>
+      <NavigationBar />
+      <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
+        {isLoading && (
+          <Box
+            display="flex"
+            justifyContent="center"
+            alignItems="center"
+            minHeight="50vh"
+          >
+            <CircularProgress />
+          </Box>
+        )}
+
+        {error && (
+          <Box
+            display="flex"
+            justifyContent="center"
+            alignItems="center"
+            minHeight="50vh"
+          >
+            <Typography color="error">
+              加载文章失败：{error instanceof Error ? error.message : '未知错误'}
+            </Typography>
+          </Box>
+        )}
+
+        {articles && !isLoading && <ArticleList articles={articles} />}
+
+        {articles && articles.length === 0 && !isLoading && (
+          <Box
+            display="flex"
+            justifyContent="center"
+            alignItems="center"
+            minHeight="50vh"
+          >
+            <Typography variant="h6" color="text.secondary">
+              暂无待审核文章
+            </Typography>
+          </Box>
+        )}
+      </Container>
+    </>
+  );
+};
+
+export default HomePage;
