@@ -63,8 +63,6 @@
 
 **Goal:** 集成 LangChain 和 OpenAI，将抓取的英文文章自动翻译并格式化为适合公众号发布的中文内容。
 
-**Mode:** mvp
-
 **Success Criteria:**
 1. ✓ AI 生成的摘要准确且在 200-300 字范围内
 2. ✓ 翻译质量流畅，专业术语处理正确（AI/API/SDK 保持英文）
