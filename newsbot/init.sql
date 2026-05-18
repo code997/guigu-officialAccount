@@ -37,6 +37,16 @@ CREATE TRIGGER update_articles_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+-- Phase 2: AI处理相关字段
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS translated_content TEXT;  -- 翻译后的中文全文
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS input_tokens INTEGER;  -- 输入token数
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS output_tokens INTEGER;  -- 输出token数
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS processing_cost DECIMAL(10,4);  -- 处理成本（元）
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS processed_at TIMESTAMP;  -- 处理完成时间
+
+-- 索引：优化AI处理相关查询
+CREATE INDEX IF NOT EXISTS idx_articles_processed_at ON articles(processed_at DESC);
+
 -- 验证查询
 -- SELECT COUNT(*) FROM articles;
 -- SELECT source, COUNT(*) FROM articles GROUP BY source;

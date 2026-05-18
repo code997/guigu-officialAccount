@@ -58,6 +58,26 @@ services:
     # Phase 5将改为定时任务
     command: tail -f /dev/null
 
+  processor:
+    build: ./processor
+    container_name: newsbot-processor
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-newsbot_user}:${DB_PASSWORD:-newsbot_password}@postgres:5432/${DB_NAME:-newsbot}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      OPENAI_TEMPERATURE: ${OPENAI_TEMPERATURE:-0.3}
+      MAX_ARTICLE_LENGTH: ${MAX_ARTICLE_LENGTH:-5000}
+      COST_ALERT_THRESHOLD: ${COST_ALERT_THRESHOLD:-5.0}
+    volumes:
+      - ./processor:/app
+    networks:
+      - newsbot-network
+    # 手动触发：docker-compose exec processor python process_articles.py
+    command: tail -f /dev/null
+
 volumes:
   postgres_data:
   redis_data:
