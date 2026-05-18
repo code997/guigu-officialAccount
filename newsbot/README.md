@@ -24,10 +24,11 @@ cp .env.example .env
 docker-compose up -d
 ```
 
-这将启动三个服务：
+这将启动四个服务：
 - **postgres** - PostgreSQL 16数据库
 - **redis** - Redis 7缓存（用于去重）
 - **scraper** - Scrapy爬虫服务
+- **processor** - AI内容处理服务（Phase 2）
 
 ### 3. 运行爬虫（手动）
 
@@ -60,19 +61,31 @@ newsbot/
 ├── .gitignore                # Git忽略规则
 ├── README.md                 # 本文档
 ├── init.sql                  # 数据库初始化脚本
-└── scrapers/                 # Scrapy爬虫项目
+├── scrapers/                 # Scrapy爬虫项目
+│   ├── Dockerfile
+│   ├── requirements.txt      # Python依赖
+│   ├── scrapy.cfg            # Scrapy配置
+│   ├── run_scrapers.py       # 爬虫启动脚本
+│   └── scrapers/
+│       ├── items.py          # 数据模型定义
+│       ├── pipelines.py      # 数据处理管道（验证、去重、存储）
+│       ├── middlewares.py    # 错误处理中间件
+│       ├── settings.py       # Scrapy全局配置
+│       └── spiders/          # 爬虫实现
+│           ├── techcrunch_spider.py    # TechCrunch RSS爬虫
+│           └── theverge_spider.py      # The Verge RSS爬虫
+└── processor/                # AI内容处理项目（Phase 2）
     ├── Dockerfile
-    ├── requirements.txt      # Python依赖
-    ├── scrapy.cfg            # Scrapy配置
-    ├── run_scrapers.py       # 爬虫启动脚本
-    └── scrapers/
-        ├── items.py          # 数据模型定义
-        ├── pipelines.py      # 数据处理管道（验证、去重、存储）
-        ├── middlewares.py    # 错误处理中间件
-        ├── settings.py       # Scrapy全局配置
-        └── spiders/          # 爬虫实现
-            ├── techcrunch_spider.py    # TechCrunch RSS爬虫
-            └── theverge_spider.py      # The Verge RSS爬虫
+    ├── requirements.txt      # Python依赖（LangChain、OpenAI等）
+    ├── config.py             # 配置管理
+    ├── process_articles.py   # 主处理脚本
+    └── processors/
+        ├── __init__.py
+        ├── summarizer.py     # 摘要生成器
+        ├── translator.py     # 翻译器
+        ├── image_handler.py  # 图片处理
+        ├── formatter.py      # 格式转换
+        └── cost_monitor.py   # 成本监控
 ```
 
 ## 🛠️ 技术栈
@@ -108,9 +121,14 @@ newsbot/
 | title | TEXT | 文章标题 |
 | content | TEXT | 完整正文 |
 | summary | TEXT | AI生成的中文摘要（Phase 2填充） |
+| translated_content | TEXT | 翻译后的中文全文（Phase 2） |
 | image_url | TEXT | 图片URL（可选） |
 | published_at | TIMESTAMP | 原文发布时间 |
 | scraped_at | TIMESTAMP | 抓取时间 |
+| input_tokens | INTEGER | AI处理输入token数（Phase 2） |
+| output_tokens | INTEGER | AI处理输出token数（Phase 2） |
+| processing_cost | DECIMAL(10,4) | AI处理成本/元（Phase 2） |
+| processed_at | TIMESTAMP | AI处理完成时间（Phase 2） |
 | status | VARCHAR(20) | 状态：scraped→processed→pending_review→published |
 | created_at | TIMESTAMP | 创建时间 |
 | updated_at | TIMESTAMP | 更新时间（自动触发器） |
@@ -119,6 +137,7 @@ newsbot/
 - `idx_articles_status` - 按状态查询
 - `idx_articles_published_at` - 按发布时间排序
 - `idx_articles_source` - 按来源筛选
+- `idx_articles_processed_at` - 按处理时间排序（Phase 2）
 
 ## 🐛 常见问题
 
@@ -161,11 +180,62 @@ docker-compose up -d
 - [x] Docker Compose一键启动所有服务
 - [x] 手动运行scraper脚本能成功抓取10+篇文章
 
-## 🔄 下一步：Phase 2
+## 🤖 Phase 2: AI 内容处理（已实现）
 
-**AI 内容处理**
+**功能：** 将抓取的英文文章翻译成中文并生成摘要
 
-集成LangChain和OpenAI，将抓取的英文文章自动翻译并生成中文摘要，格式化为适合公众号发布的内容。
+### 运行AI处理
+
+```bash
+# 前提：Phase 1已运行，数据库中有status='scraped'的文章
+
+# 配置OpenAI API密钥
+# 编辑 .env 文件，添加：
+# OPENAI_API_KEY=sk-...
+
+# 运行处理器
+docker-compose exec processor python process_articles.py
+```
+
+### 验证结果
+
+```bash
+# 查看已处理的文章
+docker-compose exec postgres psql -U newsbot_user -d newsbot -c "
+  SELECT id, title, 
+         LEFT(summary, 50) as summary_preview,
+         input_tokens, output_tokens, processing_cost,
+         status
+  FROM articles 
+  WHERE status='processed' 
+  LIMIT 5;
+"
+
+# 检查成本统计
+docker-compose exec postgres psql -U newsbot_user -d newsbot -c "
+  SELECT 
+    COUNT(*) as processed_count,
+    AVG(processing_cost) as avg_cost,
+    MAX(processing_cost) as max_cost
+  FROM articles 
+  WHERE status='processed';
+"
+```
+
+### Phase 2 技术栈
+
+- **LangChain 0.3.0**: AI pipeline框架
+- **OpenAI GPT-4o-mini**: 翻译和摘要生成
+- **Python markdown**: Markdown转HTML
+- **成本控制**: 单篇 < ¥5，平均 ¥1-2
+
+---
+
+## 🔄 下一步：Phase 3
+
+**审核与管理界面**
+
+提供Web界面让运营者能查看、预览和管理待发布的文章。
 
 ---
 
@@ -180,4 +250,4 @@ MIT License
 ---
 
 *Last updated: 2026-05-18*
-*Phase: 1 - 基础抓取与存储*
+*Phase: 2 - AI 内容处理*
