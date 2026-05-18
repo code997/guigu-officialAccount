@@ -54,8 +54,22 @@
     - "历史记录" Tab：显示 status='published' 或 'rejected' 的文章
   - 简洁明了，适合两个主要功能
 
+### 响应式设计
+- **D-07:** 界面必须 **完全适配移动端**
+  - 响应式断点：
+    - 桌面端（≥1024px）：3 列卡片网格
+    - 平板端（768-1023px）：2 列卡片网格
+    - 移动端（<768px）：1 列卡片网格，全宽布局
+  - 移动端优化：
+    - 卡片内容精简，只显示核心信息（标题、摘要前 100 字）
+    - 按钮尺寸增大，适合触摸操作（最小 44x44px）
+    - 导航栏在移动端自适应收缩
+    - 预览页面支持手势滑动返回
+  - 使用 MUI 的 responsive utilities 和 Grid/Stack 组件
+  - 移动端优先设计原则（Mobile First）
+
 ### 筛选推荐逻辑
-- **D-07:** 使用 **简单规则筛选** 实现 SLCT-01/SLCT-02
+- **D-08:** 使用 **简单规则筛选** 实现 SLCT-01/SLCT-02
   - 筛选条件：
     1. 发布时间在 24 小时内
     2. 文章字数 500-3000 字（英文 word count）
@@ -65,7 +79,7 @@
   - 不使用 AI 评分（避免增加 token 成本）
 
 ### 用户认证方案
-- **D-08:** 实现 **简单密码认证**
+- **D-09:** 实现 **简单密码认证**
   - 首次访问或 session 过期时要求输入密码
   - 密码存储在环境变量 `ADMIN_PASSWORD`（.env 文件）
   - 后端生成 JWT token，存储在浏览器 localStorage
@@ -73,7 +87,7 @@
   - 不支持多用户，单一管理员密码
 
 ### 后端 API 设计
-- **D-09:** 使用 **FastAPI** 构建 RESTful API
+- **D-10:** 使用 **FastAPI** 构建 RESTful API
   - 路由结构：
     - `POST /api/auth/login` - 密码认证，返回 JWT
     - `GET /api/articles` - 获取文章列表（支持筛选参数）
@@ -267,7 +281,66 @@ const theme = createTheme({
   typography: {
     fontFamily: '"Roboto", "Noto Sans SC", sans-serif',
   },
+  breakpoints: {
+    values: {
+      xs: 0,
+      sm: 600,
+      md: 768,
+      lg: 1024,
+      xl: 1536,
+    },
+  },
 });
+```
+
+### 移动端响应式实现
+```typescript
+// 响应式卡片网格
+<Grid container spacing={2}>
+  <Grid item xs={12} md={6} lg={4}>
+    <ArticleCard article={article} />
+  </Grid>
+</Grid>
+
+// 移动端适配的卡片组件
+const ArticleCard = ({ article }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  
+  return (
+    <Card>
+      <CardContent>
+        <Typography variant="h6" noWrap={isMobile}>
+          {article.title}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {isMobile 
+            ? article.summary.substring(0, 100) + '...'  // 移动端只显示前100字
+            : article.summary.substring(0, 200) + '...'
+          }
+        </Typography>
+      </CardContent>
+      <CardActions>
+        {/* 移动端按钮尺寸加大 */}
+        <Button 
+          size={isMobile ? "large" : "medium"}
+          sx={{ minHeight: isMobile ? 44 : 36 }}
+        >
+          预览
+        </Button>
+      </CardActions>
+    </Card>
+  );
+};
+
+// 移动端导航栏自适应
+<AppBar position="sticky">
+  <Toolbar>
+    <Typography variant={isMobile ? "h6" : "h5"}>
+      文章审核系统
+    </Typography>
+  </Toolbar>
+</AppBar>
 ```
 
 ### JWT 认证流程
