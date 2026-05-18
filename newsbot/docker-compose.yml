@@ -78,6 +78,34 @@ services:
     # 手动触发：docker-compose exec processor python process_articles.py
     command: tail -f /dev/null
 
+  backend:
+    build: ./backend
+    container_name: newsbot-backend
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-newsbot_user}:${DB_PASSWORD:-newsbot_password}@postgres:5432/${DB_NAME:-newsbot}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      JWT_EXPIRATION_DAYS: ${JWT_EXPIRATION_DAYS:-7}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - newsbot-network
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: newsbot-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - newsbot-network
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   redis_data:
