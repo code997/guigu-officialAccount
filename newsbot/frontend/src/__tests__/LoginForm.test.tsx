@@ -23,13 +23,13 @@ describe('LoginForm', () => {
 
   it('should display error message on incorrect password', async () => {
     // Mock fetch to return 401
-    global.fetch = vi.fn(() =>
+    vi.stubGlobal('fetch', vi.fn(() =>
       Promise.resolve({
         ok: false,
         status: 401,
         json: () => Promise.resolve({ detail: '密码错误' }),
       } as Response)
-    )
+    ))
 
     renderWithRouter(<LoginForm />)
 

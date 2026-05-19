@@ -1,31 +1,21 @@
 import logging
 from typing import Dict
-from langchain.chat_models import ChatOpenAI
-from langchain.prompts import ChatPromptTemplate
-from langchain.schema.output_parser import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
 
-from ..config import (
-    OPENAI_API_KEY,
-    OPENAI_MODEL,
-    OPENAI_TEMPERATURE,
-    SUMMARY_LENGTH_MIN,
-    SUMMARY_LENGTH_MAX
-)
+from config import SUMMARY_LENGTH_MIN, SUMMARY_LENGTH_MAX, SUMMARY_INPUT_MAX_CHARS
+from llm_factory import get_chat_model, get_model_name_for_cost
 from .cost_monitor import CostMonitor
 
 logger = logging.getLogger(__name__)
 
 
 class Summarizer:
-    """使用OpenAI生成中文摘要"""
+    """使用 LLM（Ollama / OpenAI）生成中文摘要"""
 
     def __init__(self):
-        self.llm = ChatOpenAI(
-            api_key=OPENAI_API_KEY,
-            model=OPENAI_MODEL,
-            temperature=OPENAI_TEMPERATURE
-        )
-        self.cost_monitor = CostMonitor(OPENAI_MODEL)
+        self.llm = get_chat_model()
+        self.cost_monitor = CostMonitor(get_model_name_for_cost())
 
         self.prompt = ChatPromptTemplate.from_messages([
             ("system", "你是一个专业的科技新闻编辑。请为以下英文科技新闻生成一个{min_length}-{max_length}字的中文摘要。摘要应该简洁、准确,突出核心要点。"),
@@ -48,15 +38,15 @@ class Summarizer:
         """
         try:
             # 调用LangChain pipeline
+            content_for_summary = content[:SUMMARY_INPUT_MAX_CHARS] if SUMMARY_INPUT_MAX_CHARS > 0 else content
             summary = self.chain.invoke({
                 'title': title,
-                'content': content[:3000],  # 限制输入长度
+                'content': content_for_summary,
                 'min_length': SUMMARY_LENGTH_MIN,
                 'max_length': SUMMARY_LENGTH_MAX
             })
 
-            # 计算token消耗（简化估算）
-            input_tokens = len(title + content[:3000]) // 2  # 估算
+            input_tokens = len(title + content_for_summary) // 2
             output_tokens = len(summary) // 2
 
             cost_info = self.cost_monitor.calculate_cost(input_tokens, output_tokens)

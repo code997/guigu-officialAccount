@@ -4,3 +4,15 @@ __pycache__/
 .scrapy/
 *.log
 .DS_Store
+
+# Node
+node_modules/
+**/node_modules/
+frontend/dist/
+
+# Python venv / test
+.venv/
+venv/
+.pytest_cache/
+backend/test.db
+**/test.db

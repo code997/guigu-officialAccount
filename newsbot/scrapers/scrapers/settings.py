@@ -41,6 +41,7 @@ DOWNLOADER_MIDDLEWARES = {
 # See https://docs.scrapy.org/en/latest/topics/item-pipeline.html
 ITEM_PIPELINES = {
     'scrapers.pipelines.DataValidationPipeline': 100,
+    'scrapers.pipelines.DailyQuotaPipeline': 150,
     'scrapers.pipelines.DuplicationPipeline': 200,
     'scrapers.pipelines.PostgresPipeline': 300,
 }

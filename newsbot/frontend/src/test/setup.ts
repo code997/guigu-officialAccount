@@ -1,12 +1,9 @@
+import nodeCrypto from 'node:crypto';
 import '@testing-library/jest-dom';
 
-// Polyfill crypto.getRandomValues for Node 16
-if (typeof globalThis.crypto === 'undefined') {
-  const crypto = require('crypto');
+if (!globalThis.crypto?.getRandomValues) {
   globalThis.crypto = {
-    ...crypto.webcrypto,
-    getRandomValues: (buffer: any) => {
-      return crypto.randomFillSync(buffer);
-    },
-  } as any;
+    getRandomValues: (buffer: ArrayBufferView) =>
+      nodeCrypto.randomFillSync(buffer as NodeJS.ArrayBufferView),
+  } as Crypto;
 }

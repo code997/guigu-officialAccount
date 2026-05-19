@@ -47,6 +47,11 @@ ALTER TABLE articles ADD COLUMN IF NOT EXISTS processed_at TIMESTAMP;  -- 处理
 -- 索引：优化AI处理相关查询
 CREATE INDEX IF NOT EXISTS idx_articles_processed_at ON articles(processed_at DESC);
 
+-- Phase 4: 微信公众号发布
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS wechat_media_id TEXT;
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS wechat_article_url TEXT;
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS original_title TEXT;
+
 -- 验证查询
 -- SELECT COUNT(*) FROM articles;
 -- SELECT source, COUNT(*) FROM articles GROUP BY source;

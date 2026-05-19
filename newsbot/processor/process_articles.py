@@ -14,7 +14,12 @@ from processors.translator import Translator
 from processors.image_handler import ImageHandler
 from processors.formatter import Formatter
 from processors.cost_monitor import CostMonitor
-from config import DATABASE_URL, COST_ALERT_THRESHOLD
+from config import (
+    DATABASE_URL,
+    COST_ALERT_THRESHOLD,
+    PROCESS_ARTICLE_LIMIT,
+    DAILY_SCRAPE_LIMIT,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -39,47 +44,63 @@ class ArticleProcessor:
     def fetch_pending_articles(self):
         """获取待处理文章"""
         self.cursor.execute("""
-            SELECT id, url, title, content, image_url, source
+            SELECT id, url, title, original_title, content, image_url, source
             FROM articles
             WHERE status='scraped'
             ORDER BY published_at DESC
         """)
         return self.cursor.fetchall()
 
-    def process_article(self, article_id, url, title, content, image_url, source):
+    def process_article(
+        self, article_id, url, title, original_title, content, image_url, source
+    ):
         """处理单篇文章"""
-        logger.info(f"Processing article {article_id}: {title}")
+        english_title = original_title or title
+        logger.info(f"Processing article {article_id}: {english_title}")
 
         try:
-            # 1. 生成中文摘要
-            summary_result = self.summarizer.generate(title, content)
+            # 1. 生成中文摘要（基于英文标题与正文）
+            summary_result = self.summarizer.generate(english_title, content)
             summary = summary_result['summary']
 
-            # 2. 翻译全文
+            # 2. 完整翻译标题（数据库保留全文；微信发表时再截断）
+            title_result = self.translator.translate_title(english_title)
+            translated_title = title_result['translated_title']
+
+            # 3. 翻译全文
             translation_result = self.translator.translate(content)
             translated_content = translation_result['translated_content']
 
-            # 3. 验证图片
+            # 4. 验证图片
             image_valid = self.image_handler.validate_image_url(image_url)
             if not image_valid:
                 logger.warning(f"Image URL invalid, skipping: {image_url}")
 
-            # 4. 格式转换
+            # 5. 格式转换
             format_result = self.formatter.format_for_wechat(translated_content)
             formatted_content = format_result['html_content']
 
-            # 5. 计算总成本
-            total_input = summary_result['input_tokens'] + translation_result['input_tokens']
-            total_output = summary_result['output_tokens'] + translation_result['output_tokens']
+            # 6. 计算总成本
+            total_input = (
+                summary_result['input_tokens']
+                + title_result['input_tokens']
+                + translation_result['input_tokens']
+            )
+            total_output = (
+                summary_result['output_tokens']
+                + title_result['output_tokens']
+                + translation_result['output_tokens']
+            )
             cost_info = self.cost_monitor.calculate_cost(total_input, total_output)
 
-            # 6. 检查成本阈值
+            # 7. 检查成本阈值
             self.cost_monitor.check_threshold(cost_info['cost_cny'], COST_ALERT_THRESHOLD)
 
-            # 7. 更新数据库
+            # 8. 更新数据库
             self.cursor.execute("""
                 UPDATE articles
-                SET summary=%s,
+                SET title=%s,
+                    summary=%s,
                     translated_content=%s,
                     status='processed',
                     input_tokens=%s,
@@ -88,6 +109,7 @@ class ArticleProcessor:
                     processed_at=%s
                 WHERE id=%s
             """, (
+                translated_title,
                 summary,
                 translated_content,
                 cost_info['input_tokens'],
@@ -112,6 +134,10 @@ class ArticleProcessor:
         logger.info("Starting article processing...")
 
         articles = self.fetch_pending_articles()
+        process_limit = PROCESS_ARTICLE_LIMIT if PROCESS_ARTICLE_LIMIT > 0 else DAILY_SCRAPE_LIMIT
+        if process_limit > 0:
+            articles = articles[:process_limit]
+            logger.info(f"Processing limited to {process_limit} articles")
         logger.info(f"Found {len(articles)} articles to process")
 
         success_count = 0

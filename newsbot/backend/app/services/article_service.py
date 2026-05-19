@@ -21,7 +21,7 @@ class ArticleService:
             published_at, status, url
         """
         query = """
-            SELECT id, title, summary, source, published_at, status, url
+            SELECT id, title, summary, source, published_at, status, url, image_url
             FROM articles
         """
 
@@ -44,6 +44,7 @@ class ArticleService:
                 "published_at": row[4],
                 "status": row[5],
                 "url": row[6],
+                "image_url": row[7],
                 "is_recommended": False
             })
 
@@ -66,11 +67,11 @@ class ArticleService:
         twenty_four_hours_ago = datetime.now() - timedelta(hours=24)
 
         query = """
-            SELECT id, title, summary, source, published_at, status, url
+            SELECT id, title, summary, source, published_at, status, url, image_url
             FROM articles
             WHERE status = :status
               AND published_at >= :time_threshold
-              AND LENGTH(content) BETWEEN :min_length AND :max_length
+              AND LENGTH(content) >= :min_length
             ORDER BY published_at DESC
         """
 
@@ -80,7 +81,6 @@ class ArticleService:
                 "status": "processed",
                 "time_threshold": twenty_four_hours_ago,
                 "min_length": 500,
-                "max_length": 3000
             }
         )
         rows = result.fetchall()
@@ -96,10 +96,88 @@ class ArticleService:
                 "published_at": row[4],
                 "status": row[5],
                 "url": row[6],
+                "image_url": row[7],
                 "is_recommended": True  # Mark as recommended
             })
 
         return articles
+
+    def get_article_by_id(self, db: Session, article_id: int) -> Optional[dict]:
+        """
+        Get a single article by ID with full content fields.
+
+        Args:
+            db: SQLAlchemy database session
+            article_id: Article unique identifier
+
+        Returns:
+            Article dictionary or None if not found
+        """
+        query = """
+            SELECT id, title, summary, source, published_at, status, url, image_url,
+                   translated_content, content, wechat_article_url
+            FROM articles
+            WHERE id = :article_id
+        """
+
+        result = db.execute(text(query), {"article_id": article_id})
+        row = result.fetchone()
+
+        if not row:
+            return None
+
+        return {
+            "id": row[0],
+            "title": row[1],
+            "summary": row[2] or "",
+            "source": row[3],
+            "published_at": row[4],
+            "status": row[5],
+            "url": row[6],
+            "image_url": row[7],
+            "translated_content": row[8] or "",
+            "content": row[9] or "",
+            "wechat_article_url": row[10],
+            "is_recommended": False,
+        }
+
+    def update_article_status(
+        self, db: Session, article_id: int, status: str
+    ) -> Optional[dict]:
+        existing = self.get_article_by_id(db, article_id)
+        if not existing:
+            return None
+        db.execute(
+            text("UPDATE articles SET status = :status WHERE id = :article_id"),
+            {"status": status, "article_id": article_id},
+        )
+        db.commit()
+        return self.get_article_by_id(db, article_id)
+
+    def mark_wechat_published(
+        self,
+        db: Session,
+        article_id: int,
+        *,
+        media_id: str,
+        wechat_article_url: Optional[str] = None,
+    ) -> Optional[dict]:
+        db.execute(
+            text("""
+                UPDATE articles
+                SET status = 'published',
+                    wechat_media_id = :media_id,
+                    wechat_article_url = :wechat_url
+                WHERE id = :article_id
+            """),
+            {
+                "media_id": media_id,
+                "wechat_url": wechat_article_url,
+                "article_id": article_id,
+            },
+        )
+        db.commit()
+        return self.get_article_by_id(db, article_id)
 
 
 # Singleton instance

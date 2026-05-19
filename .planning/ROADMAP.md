@@ -100,8 +100,8 @@
 
 Plans:
 - [x] 03-01-PLAN.md — 用户认证系统（登录功能）— ✓ Completed (3/3 tasks, 24 min)
-- [ ] 03-02-PLAN.md — 文章列表展示（待审核视图）
-- [ ] 03-03-PLAN.md — 文章预览功能
+- [x] 03-02-PLAN.md — 文章列表展示（待审核视图）— ✓ Completed
+- [x] 03-03-PLAN.md — 文章预览功能 — ✓ Completed (待人工验证)
 - [ ] 03-04-PLAN.md — 文章操作和历史记录
 
 **Success Criteria:**

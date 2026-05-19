@@ -1,6 +1,8 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Card,
+  CardMedia,
   CardContent,
   CardActions,
   Typography,
@@ -17,6 +19,7 @@ interface ArticleCardProps {
 }
 
 const ArticleCard: React.FC<ArticleCardProps> = ({ article }) => {
+  const navigate = useNavigate();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
@@ -55,6 +58,17 @@ const ArticleCard: React.FC<ArticleCardProps> = ({ article }) => {
         },
       }}
     >
+      {article.image_url && (
+        <CardMedia
+          component="img"
+          height="160"
+          image={article.image_url}
+          alt={article.title}
+          sx={{ objectFit: 'cover' }}
+          referrerPolicy="no-referrer"
+        />
+      )}
+
       <CardContent sx={{ flexGrow: 1 }}>
         {/* Title - single line with ellipsis */}
         <Typography
@@ -107,6 +121,7 @@ const ArticleCard: React.FC<ArticleCardProps> = ({ article }) => {
           size={isMobile ? 'large' : 'medium'}
           variant="outlined"
           fullWidth
+          onClick={() => navigate(`/articles/${article.id}`)}
           sx={{
             minHeight: isMobile ? 44 : 36, // Touch-friendly on mobile
           }}

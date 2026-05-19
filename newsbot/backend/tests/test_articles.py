@@ -1,8 +1,13 @@
+import os
 import pytest
-from fastapi.testclient import TestClient
 from datetime import datetime, timedelta
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
+
+os.environ["ADMIN_PASSWORD"] = "test_password_123"
+os.environ["JWT_SECRET_KEY"] = "test_secret_key_at_least_32_chars_long_123456"
+
+from fastapi.testclient import TestClient
 from app.main import app
 from app.database import get_db
 
@@ -47,6 +52,8 @@ def setup_database():
                 output_tokens INTEGER,
                 processing_cost DECIMAL(10,4),
                 processed_at TIMESTAMP,
+                wechat_media_id TEXT,
+                wechat_article_url TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
@@ -186,3 +193,93 @@ def test_get_recommended_articles():
     assert len(data) == 1
     assert data[0]["title"] == "Recommended Article 1"
     assert data[0]["is_recommended"] is True
+
+
+def test_get_article_by_id_success():
+    """Test GET /api/articles/{id} returns full article detail"""
+    with engine.connect() as conn:
+        conn.execute(text("""
+            INSERT INTO articles (
+                url, url_hash, source, title, content, summary,
+                translated_content, published_at, status
+            )
+            VALUES (
+                :url, :url_hash, :source, :title, :content, :summary,
+                :translated_content, :published_at, :status
+            )
+        """), {
+            "url": "https://techcrunch.com/detail1",
+            "url_hash": "detailhash1",
+            "source": "techcrunch",
+            "title": "Detail Article",
+            "content": "Original English content",
+            "summary": "中文摘要",
+            "translated_content": "# 中文标题\n\n翻译后的正文内容",
+            "published_at": datetime.now(),
+            "status": "processed",
+        })
+        conn.commit()
+
+        result = conn.execute(text("SELECT id FROM articles WHERE url_hash = 'detailhash1'"))
+        article_id = result.fetchone()[0]
+
+    response = client.get(f"/api/articles/{article_id}")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["title"] == "Detail Article"
+    assert data["translated_content"] == "# 中文标题\n\n翻译后的正文内容"
+    assert data["content"] == "Original English content"
+    assert data["summary"] == "中文摘要"
+
+
+def test_get_article_by_id_not_found():
+    """Test GET /api/articles/{id} returns 404 for non-existent article"""
+    response = client.get("/api/articles/99999")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "文章不存在"
+
+
+def _get_auth_token():
+    login = client.post("/api/auth/login", json={"password": "test_password_123"})
+    return login.json()["token"]
+
+
+def test_update_status_without_token():
+    response = client.put("/api/articles/1/status", json={"status": "rejected"})
+    assert response.status_code == 401
+
+
+def test_update_status_success():
+    with engine.connect() as conn:
+        conn.execute(text("""
+            INSERT INTO articles (
+                url, url_hash, source, title, content, summary,
+                translated_content, published_at, status
+            )
+            VALUES (
+                :url, :url_hash, :source, :title, :content, :summary,
+                :translated_content, :published_at, :status
+            )
+        """), {
+            "url": "https://techcrunch.com/status1",
+            "url_hash": "statushash1",
+            "source": "techcrunch",
+            "title": "Status Test",
+            "content": "content",
+            "summary": "摘要",
+            "translated_content": "正文",
+            "published_at": datetime.now(),
+            "status": "processed",
+        })
+        conn.commit()
+        row = conn.execute(text("SELECT id FROM articles WHERE url_hash = 'statushash1'"))
+        article_id = row.fetchone()[0]
+
+    token = _get_auth_token()
+    response = client.put(
+        f"/api/articles/{article_id}/status",
+        json={"status": "rejected"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "rejected"

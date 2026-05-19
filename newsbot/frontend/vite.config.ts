@@ -1,5 +1,13 @@
+import nodeCrypto from 'node:crypto'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+
+if (!globalThis.crypto?.getRandomValues) {
+  globalThis.crypto = {
+    getRandomValues: (buffer: ArrayBufferView) =>
+      nodeCrypto.randomFillSync(buffer as NodeJS.ArrayBufferView),
+  } as Crypto
+}
 
 export default defineConfig({
   plugins: [react()],
@@ -8,7 +16,7 @@ export default defineConfig({
     port: 3000,
     proxy: {
       '/api': {
-        target: 'http://backend:8000',
+        target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
     },

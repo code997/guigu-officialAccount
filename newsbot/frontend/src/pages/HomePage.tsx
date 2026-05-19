@@ -1,24 +1,39 @@
-import React from 'react';
-import { Container, CircularProgress, Box, Typography } from '@mui/material';
+import React, { useState } from 'react';
+import {
+  Container,
+  CircularProgress,
+  Box,
+  Typography,
+  Tabs,
+  Tab,
+} from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import NavigationBar from '../components/NavigationBar';
 import ArticleList from '../components/ArticleList';
 import { getArticles } from '../api/articles';
 
 const HomePage: React.FC = () => {
+  const [tab, setTab] = useState(0);
+  const status = tab === 0 ? 'processed' : 'published';
+
   const {
     data: articles,
     isLoading,
     error,
   } = useQuery({
-    queryKey: ['articles', 'processed'],
-    queryFn: () => getArticles('processed'),
+    queryKey: ['articles', status],
+    queryFn: () => getArticles(status),
   });
 
   return (
     <>
       <NavigationBar />
       <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
+        <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
+          <Tab label="待审核" />
+          <Tab label="已发布" />
+        </Tabs>
+
         {isLoading && (
           <Box
             display="flex"
@@ -53,7 +68,7 @@ const HomePage: React.FC = () => {
             minHeight="50vh"
           >
             <Typography variant="h6" color="text.secondary">
-              暂无待审核文章
+              {tab === 0 ? '暂无待审核文章' : '暂无已发布文章'}
             </Typography>
           </Box>
         )}

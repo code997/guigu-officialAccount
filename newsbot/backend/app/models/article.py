@@ -1,7 +1,7 @@
 """Pydantic models for article-related API requests and responses"""
 from pydantic import BaseModel, Field, ConfigDict
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Literal
 
 
 class ArticleResponse(BaseModel):
@@ -20,7 +20,36 @@ class ArticleResponse(BaseModel):
     published_at: datetime = Field(..., description="Original article publication timestamp")
     status: str = Field(..., description="Article status: scraped, processed, pending_review, published, rejected")
     url: str = Field(..., description="Original article URL")
+    image_url: Optional[str] = Field(default=None, description="Article cover image URL")
     is_recommended: bool = Field(default=False, description="Whether article matches recommendation criteria")
+
+
+class ArticleDetailResponse(ArticleResponse):
+    """Response model for single article detail (includes full content)"""
+    translated_content: str = Field(..., description="Translated Chinese content in Markdown")
+    preview_html: str = Field(
+        ...,
+        description="HTML preview matching WeChat draft body (markdown + reprint footer)",
+    )
+    content: str = Field(..., description="Original article content")
+    wechat_title: str = Field(
+        ...,
+        description="Title sent to WeChat draft API (may be shorter than title due to platform limits)",
+    )
+    wechat_article_url: Optional[str] = Field(default=None, description="Published WeChat article URL")
+
+
+class UpdateStatusRequest(BaseModel):
+    status: Literal["pending_review", "published", "rejected"]
+
+
+class PublishArticleResponse(BaseModel):
+    success: bool = True
+    message: str
+    media_id: Optional[str] = None
+    wechat_title: Optional[str] = None
+    wechat_article_url: Optional[str] = None
+    draft_only: bool = False
 
 
 class ArticleListResponse(BaseModel):

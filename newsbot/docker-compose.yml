@@ -50,6 +50,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       USER_AGENT: ${USER_AGENT:-Mozilla/5.0 (compatible; NewsBot/1.0; +https://example.com/bot)}
       DOWNLOAD_DELAY: ${DOWNLOAD_DELAY:-3}
+      DAILY_SCRAPE_LIMIT: ${DAILY_SCRAPE_LIMIT:-10}
+      MIN_ARTICLE_LENGTH: ${MIN_ARTICLE_LENGTH:-300}
     volumes:
       - ./scrapers:/app
     networks:
@@ -66,11 +68,18 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${DB_USER:-newsbot_user}:${DB_PASSWORD:-newsbot_password}@postgres:5432/${DB_NAME:-newsbot}
-      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      PROCESS_ARTICLE_LIMIT: ${PROCESS_ARTICLE_LIMIT:-10}
+      DAILY_SCRAPE_LIMIT: ${DAILY_SCRAPE_LIMIT:-10}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       OPENAI_TEMPERATURE: ${OPENAI_TEMPERATURE:-0.3}
-      MAX_ARTICLE_LENGTH: ${MAX_ARTICLE_LENGTH:-5000}
+      SUMMARY_INPUT_MAX_CHARS: ${SUMMARY_INPUT_MAX_CHARS:-12000}
       COST_ALERT_THRESHOLD: ${COST_ALERT_THRESHOLD:-5.0}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./processor:/app
     networks:
@@ -88,6 +97,15 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       JWT_EXPIRATION_DAYS: ${JWT_EXPIRATION_DAYS:-7}
+      WECHAT_APP_ID: ${WECHAT_APP_ID:-}
+      WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:-}
+      WECHAT_AUTO_PUBLISH: ${WECHAT_AUTO_PUBLISH:-0}
+      WECHAT_ARTICLE_AUTHOR: ${WECHAT_ARTICLE_AUTHOR:-硅谷信号}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      WECHAT_TITLE_USE_LLM: ${WECHAT_TITLE_USE_LLM:-1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
